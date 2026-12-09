@@ -1,0 +1,55 @@
+@import "tailwindcss";
+
+@theme {
+  --color-brand-50: #f7f2f6;
+  --color-brand-100: #ede1ea;
+  --color-brand-500: #8f6a86;
+  --color-brand-600: #714b67;
+  --color-brand-700: #5e3d55;
+  --color-accent-600: #017e84;
+  --color-accent-700: #01666b;
+  --font-sans: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+body {
+  @apply bg-gray-100 text-gray-800 antialiased;
+}
+
+.input {
+  @apply w-full rounded border border-gray-300 bg-white px-2 py-1.5 text-sm outline-none transition
+    focus:border-accent-600 focus:ring-2 focus:ring-accent-600/20
+    disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-600;
+}
+
+.input-cell {
+  @apply w-full rounded border border-transparent bg-transparent px-2 py-1 text-sm outline-none transition
+    hover:border-gray-300 focus:border-accent-600 focus:bg-white focus:ring-2 focus:ring-accent-600/20
+    disabled:hover:border-transparent;
+}
+
+.input-invalid {
+  @apply border-red-500 bg-red-50 hover:border-red-500;
+}
+
+.btn-primary,
+.btn-secondary,
+.btn-danger {
+  @apply inline-flex items-center justify-center gap-1.5 rounded px-3 py-1.5 text-sm font-medium transition
+    disabled:cursor-not-allowed disabled:opacity-60;
+}
+
+.btn-primary {
+  @apply bg-brand-600 text-white hover:bg-brand-700;
+}
+
+.btn-secondary {
+  @apply border border-gray-300 bg-white text-gray-700 hover:bg-gray-50;
+}
+
+.btn-danger {
+  @apply border border-red-200 bg-white text-red-600 hover:bg-red-50;
+}
+
+.label {
+  @apply text-sm font-semibold text-gray-700;
+}

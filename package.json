@@ -1,0 +1,23 @@
+{
+  "name": "webapp-penilaian-karyawan",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "seed:firestore": "node --env-file-if-exists=.env.local scripts/seed-firestore.mjs"
+  },
+  "dependencies": {
+    "firebase-admin": "^14.5.1",
+    "next": "^16.5.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "server-only": "^0.0.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
+    "tailwindcss": "^4.3.5"
+  }
+}
