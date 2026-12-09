@@ -7,11 +7,11 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "seed:firestore": "node --env-file-if-exists=.env.local scripts/seed-firestore.mjs"
+    "db:setup": "node --env-file-if-exists=.env.local scripts/setup-supabase.mjs"
   },
   "dependencies": {
-    "firebase-admin": "^14.5.1",
     "next": "^16.5.1",
+    "postgres": "^4.3.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "server-only": "^0.0.1"

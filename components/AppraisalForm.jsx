@@ -3,23 +3,25 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useTransition } from "react";
-import { changeStateAction, deleteAppraisalAction, saveAppraisalAction } from "@/app/actions";
+import { changeStateAction, saveAppraisalAction } from "@/app/actions";
 import {
+  DIPERPANJANG_BULAN,
   LIMITS,
   STATES,
   bobotNilai,
   perilakuClass,
   prestasiClass,
   totals,
+  validateDiperpanjang,
   validateLine,
 } from "@/lib/appraisal";
-import { formatDate, formatDateTime } from "@/lib/format";
+import { formatDateTime } from "@/lib/format";
 import { ClassBadge } from "./StatusBadge";
 
-function snapshot(contractId, dateSubmit, lines) {
+function snapshot(dateSubmit, diperpanjang, lines) {
   return JSON.stringify({
-    contractId: String(contractId ?? ""),
     dateSubmit,
+    diperpanjang: String(diperpanjang),
     lines: lines.map((l) => [l.name, l.name_cn, String(l.nilai), String(l.bobot), l.catatan]),
   });
 }
@@ -32,23 +34,23 @@ function isFieldInvalid(line, field) {
   return !Number.isInteger(n) || n < range[0] || n > range[1];
 }
 
-export default function AppraisalForm({ record, contracts }) {
+// Record dibuat oleh Odoo / backend. Nomor, kontrak, karyawan dan atasan readonly;
+// yang bisa diubah hanya Tanggal Pengajuan, Diperpanjang (bulan) dan nilai penilaian.
+export default function AppraisalForm({ record }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
 
-  const isNew = !record.id;
   const readonly = record.state === "done";
 
-  const [contractId, setContractId] = useState(String(record.contract_id ?? ""));
   const [dateSubmit, setDateSubmit] = useState(record.date_submit);
+  const [diperpanjang, setDiperpanjang] = useState(String(record.diperpanjang_bulan ?? 0));
   const [lines, setLines] = useState(() => record.lines.map((l) => ({ ...l, catatan: l.catatan ?? "" })));
   const [tab, setTab] = useState("prestasi");
   const [showCn, setShowCn] = useState(true);
   const [error, setError] = useState("");
-  const [initial] = useState(() => snapshot(record.contract_id, record.date_submit, record.lines));
+  const [initial] = useState(() => snapshot(record.date_submit, record.diperpanjang_bulan ?? 0, record.lines));
 
-  const dirty = snapshot(contractId, dateSubmit, lines) !== initial;
-  const contract = contracts.find((c) => String(c.id) === contractId);
+  const dirty = snapshot(dateSubmit, diperpanjang, lines) !== initial;
   const sums = useMemo(() => totals(lines), [lines]);
   const pClass = prestasiClass(sums.prestasi);
   const bClass = perilakuClass(sums.perilaku);
@@ -66,8 +68,9 @@ export default function AppraisalForm({ record, contracts }) {
   }
 
   function validate() {
-    if (!contractId) return "Kontrak wajib diisi.";
     if (!dateSubmit) return "Tanggal Pengajuan wajib diisi.";
+    const diperpanjangError = validateDiperpanjang(diperpanjang);
+    if (diperpanjangError) return diperpanjangError;
     for (const line of lines) {
       const msg = validateLine(line);
       if (msg) return msg;
@@ -84,12 +87,11 @@ export default function AppraisalForm({ record, contracts }) {
     setError("");
     startTransition(async () => {
       const res = await saveAppraisalAction(
-        { id: record.id, contract_id: contractId, date_submit: dateSubmit, lines },
+        { id: record.id, date_submit: dateSubmit, diperpanjang_bulan: diperpanjang, lines },
         transition,
       );
       if (res?.error) return setError(res.error);
-      if (isNew) router.replace(`/appraisals/${res.id}`);
-      else router.refresh();
+      router.refresh();
     });
   }
 
@@ -108,19 +110,10 @@ export default function AppraisalForm({ record, contracts }) {
   }
 
   function discard() {
-    if (isNew) return router.push("/appraisals");
-    setContractId(String(record.contract_id ?? ""));
     setDateSubmit(record.date_submit);
+    setDiperpanjang(String(record.diperpanjang_bulan ?? 0));
     setLines(record.lines.map((l) => ({ ...l, catatan: l.catatan ?? "" })));
     setError("");
-  }
-
-  function remove() {
-    if (!confirm(`Hapus penilaian ${record.name}?`)) return;
-    startTransition(async () => {
-      const res = await deleteAppraisalAction(record.id);
-      if (res?.error) setError(res.error);
-    });
   }
 
   const indexed = lines.map((line, index) => ({ line, index }));
@@ -136,7 +129,7 @@ export default function AppraisalForm({ record, contracts }) {
             Penilaian Karyawan
           </Link>
           <span className="mx-2 text-gray-400">/</span>
-          <span className="font-semibold text-gray-800">{isNew ? "Baru" : record.name}</span>
+          <span className="font-semibold text-gray-800">{record.name}</span>
         </nav>
         {dirty && !readonly && <span className="text-xs italic text-amber-600">Belum disimpan</span>}
         <div className="ml-auto flex gap-2">
@@ -145,19 +138,14 @@ export default function AppraisalForm({ record, contracts }) {
               type="button"
               className="btn-primary"
               onClick={() => save()}
-              disabled={pending || (!dirty && !isNew)}
+              disabled={pending || !dirty}
             >
               {pending ? "Menyimpan..." : "Simpan"}
             </button>
           )}
-          {!readonly && (dirty || isNew) && (
+          {!readonly && dirty && (
             <button type="button" className="btn-secondary" onClick={discard} disabled={pending}>
               Buang
-            </button>
-          )}
-          {!isNew && !readonly && (
-            <button type="button" className="btn-danger" onClick={remove} disabled={pending}>
-              Hapus
             </button>
           )}
         </div>
@@ -182,9 +170,9 @@ export default function AppraisalForm({ record, contracts }) {
               Done
             </button>
           )}
-          {!isNew && ["submitted", "done"].includes(record.state) && (
+          {record.state === "done" && (
             <button type="button" className="btn-secondary" onClick={() => runAction("reset")} disabled={pending}>
-              Kembalikan ke New
+              Kembalikan ke Submit
             </button>
           )}
           <StatusBar state={record.state} />
@@ -194,40 +182,16 @@ export default function AppraisalForm({ record, contracts }) {
         <div className="p-6">
           <div className="mb-6">
             <div className="text-sm text-gray-500">Nomor Pengajuan</div>
-            <h2 className="text-3xl font-semibold text-gray-900">{isNew ? "/" : record.name}</h2>
+            <h2 className="text-3xl font-semibold text-gray-900">{record.name}</h2>
           </div>
 
           <div className="grid gap-x-12 gap-y-3 md:grid-cols-2">
             <div className="space-y-3">
-              <Field label="Kontrak" htmlFor="contract_id" required>
-                <select
-                  id="contract_id"
-                  className="input"
-                  value={contractId}
-                  onChange={(e) => setContractId(e.target.value)}
-                  disabled={readonly}
-                >
-                  <option value="">-- Pilih kontrak --</option>
-                  {contracts.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
+              <Field label="Kontrak">
+                <ReadonlyValue>{record.contract_name}</ReadonlyValue>
               </Field>
               <Field label="Karyawan">
-                <div className="px-2 py-1.5 text-sm">
-                  {contract?.employee ? (
-                    <>
-                      <div className="font-medium">{contract.employee.name}</div>
-                      <div className="text-xs text-gray-500">
-                        {contract.employee.job} · {contract.employee.department}
-                      </div>
-                    </>
-                  ) : (
-                    <span className="text-gray-400">-</span>
-                  )}
-                </div>
+                <ReadonlyValue>{record.employee_name}</ReadonlyValue>
               </Field>
             </div>
             <div className="space-y-3">
@@ -241,13 +205,31 @@ export default function AppraisalForm({ record, contracts }) {
                   disabled={readonly}
                 />
               </Field>
-              {contract && (
-                <Field label="Periode Kontrak">
-                  <div className="px-2 py-1.5 text-sm">
-                    {formatDate(contract.date_start)} s/d {formatDate(contract.date_end)}
+              <Field label="Diperpanjang (bulan)" htmlFor="diperpanjang_bulan">
+                <div className="flex items-center gap-2">
+                  <div className="w-24 shrink-0">
+                    <input
+                      id="diperpanjang_bulan"
+                      type="number"
+                      inputMode="numeric"
+                      min={DIPERPANJANG_BULAN[0]}
+                      max={DIPERPANJANG_BULAN[1]}
+                      step={1}
+                      className={`input text-right ${validateDiperpanjang(diperpanjang) ? "input-invalid" : ""}`}
+                      value={diperpanjang}
+                      onChange={(e) => setDiperpanjang(e.target.value)}
+                      onFocus={(e) => e.target.select()}
+                      disabled={readonly}
+                    />
                   </div>
-                </Field>
-              )}
+                  <span className="whitespace-nowrap text-sm text-gray-500">
+                    bulan ({DIPERPANJANG_BULAN[0]} - {DIPERPANJANG_BULAN[1]})
+                  </span>
+                </div>
+              </Field>
+              <Field label="Atasan (ID)">
+                <ReadonlyValue>{record.atasan_id}</ReadonlyValue>
+              </Field>
             </div>
           </div>
 
@@ -433,7 +415,7 @@ export default function AppraisalForm({ record, contracts }) {
       </div>
 
       {/* Chatter sederhana */}
-      {!isNew && (
+      {record.messages?.length > 0 && (
         <div className="rounded-md bg-white p-4 shadow-sm">
           <h3 className="mb-3 text-sm font-semibold text-gray-700">Riwayat</h3>
           <ul className="space-y-3">
@@ -470,6 +452,14 @@ function Field({ label, htmlFor, required, children }) {
         {required && <span className="text-red-500"> *</span>}
       </label>
       <div>{children}</div>
+    </div>
+  );
+}
+
+function ReadonlyValue({ children }) {
+  return (
+    <div className="px-2 py-1.5 text-sm font-medium text-gray-900">
+      {children === null || children === undefined || children === "" ? <span className="text-gray-400">-</span> : children}
     </div>
   );
 }

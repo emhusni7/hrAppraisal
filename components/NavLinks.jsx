@@ -3,10 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-const LINKS = [
-  { href: "/appraisals", label: "Penilaian Karyawan" },
-  { href: "/contracts", label: "Kontrak" },
-];
+const LINKS = [{ href: "/appraisals", label: "Penilaian Karyawan" }];
 
 export default function NavLinks() {
   const pathname = usePathname();

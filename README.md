@@ -12,78 +12,96 @@ npm run dev
 
 Buka http://localhost:3000.
 
-## Login (sementara)
+## Login
 
-User statis ada di `lib/users.js`:
+Login cukup dengan **ID** atasan, tanpa password. ID harus terdaftar di tabel `users`.
+Setelah login, user hanya melihat dan mengubah penilaian dengan `atasan_id` = ID tersebut.
+Data contoh: ID `1` (2 penilaian), ID `2` (2 penilaian), ID `3` (belum ada penilaian).
 
-| Username | Password    | Role       |
-|----------|-------------|------------|
-| admin    | admin123    | HR Manager |
-| hr       | hr123       | HR Officer |
-| manager  | manager123  | Manager    |
+Karena tanpa password, siapa pun yang tahu sebuah ID bisa masuk sebagai atasan tersebut.
 
 Sesi disimpan di cookie httpOnly yang ditandatangani (HMAC). Untuk production, salin
 `.env.example` ke `.env.local` dan isi `AUTH_SECRET` dengan string acak panjang.
 
 ## Fitur
 
-- **Penilaian Karyawan** (`/appraisals`): daftar dengan pencarian (nomor/karyawan/kontrak) dan filter status.
-- **Form penilaian** (`/appraisals/[id]`, `/appraisals/new`):
-  - Header: Nomor Pengajuan (sequence `APR/<tahun>/0001`), Kontrak, Karyawan (otomatis dari kontrak), Tanggal Pengajuan.
-  - Tombol Submit / Done / Kembalikan ke New dan statusbar New → Submitted → Done.
+Record penilaian **dibuat oleh Odoo / backend** (insert ke tabel `appraisals` dan `appraisal_lines`).
+Web tidak bisa membuat maupun menghapus penilaian.
+
+- **Penilaian Karyawan** (`/appraisals`): daftar penilaian milik atasan yang login, dengan pencarian
+  (nomor/karyawan/kontrak) dan filter status.
+- **Form penilaian** (`/appraisals/[id]`):
+  - Header readonly: Nomor Pengajuan, Kontrak, Karyawan, Atasan (ID).
+    Yang bisa diubah: Tanggal Pengajuan dan Diperpanjang (bulan, 0 - 12).
+  - Tombol Submit (New → Submitted), Done (Submitted → Done), Kembalikan ke Submit (Done → Submitted)
+    dan statusbar New → Submitted → Done.
   - Tab **Penilaian Prestasi Kerja**: 10 aspek, skor 0 - 10, Keterangan (CN), Catatan, total & klasifikasi.
   - Tab **Evaluasi Perilaku**: 4 faktor, Bobot 0 - 3 x Nilai 0 - 30, total & klasifikasi.
-  - Status Done: form readonly dan tidak bisa dihapus.
+  - Status Done: form readonly.
   - Riwayat perubahan status (pengganti chatter).
-- **Kontrak** (`/contracts`): tombol "Buat Penilaian" (seperti `action_create_appraisal` di Odoo).
+  - Penilaian milik atasan lain tidak bisa dibuka (404).
 
 ## Struktur
 
 ```
 app/
-  actions.js              Server actions (login, logout, simpan, ubah status, hapus)
-  login/                  Halaman login
+  actions.js              Server actions (login, logout, simpan, ubah status)
+  login/                  Halaman login (ID saja)
   (app)/                  Halaman yang wajib login
-    appraisals/           Daftar, baru, detail
-    contracts/            Daftar kontrak
+    appraisals/           Daftar, detail
 components/               Komponen UI (AppraisalForm, Navbar, dll.)
 lib/
   appraisal.js            Field, kriteria default, validasi, klasifikasi (dari model Odoo)
-  auth.js                 Sesi cookie
-  db.js                   Penyimpanan sementara (data/db.json)
-  seed.js                 Data contoh karyawan, kontrak, penilaian
-  users.js                User statis sementara
+  auth.js                 Login dengan ID + sesi cookie
+  db.js                   Pemilih driver penyimpanan (Supabase / JSON)
+  drivers/                supabase.js, json.js, shared.js
+  postgres.js             Pool koneksi ke database Supabase
+  seed.js                 Data contoh user & penilaian
+scripts/setup-supabase.mjs  Buat tabel + isi data contoh (npm run db:setup)
+supabase/schema.sql       Skema tabel Supabase
 ```
 
 ## Data
 
 Penyimpanan dipilih lewat `DB_DRIVER` di `.env.local`:
 
+- `supabase`: database PostgreSQL di Supabase, diakses hanya dari server Next.js (`DATABASE_URL`).
 - `json` (default): file `data/db.json`, dibuat otomatis dari `lib/seed.js`. Hapus file itu untuk reset.
-- `firestore`: Cloud Firestore lewat Firebase Admin SDK (hanya di server).
 
-### Setup Firestore
+### Setup Supabase
 
-1. Firebase Console: buat project, lalu **Build > Firestore Database > Create database**
-   (lokasi disarankan `asia-southeast2`, mode production).
-2. **Project settings > Service accounts > Generate new private key**, lalu isi `.env.local`
-   (lihat `.env.example`): `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY`, `DB_DRIVER=firestore`.
-3. Isi data awal (karyawan, kontrak, contoh penilaian):
-   ```bash
-   npm run seed:firestore            # hanya jika masih kosong
-   npm run seed:firestore -- --force # timpa data contoh
+1. [supabase.com](https://supabase.com): buat project baru (region disarankan Southeast Asia (Singapore)),
+   simpan password database-nya.
+2. Di project, klik **Connect** > **Connection string** > **Transaction pooler**, salin URL-nya
+   (`postgresql://postgres.<ref>:[YOUR-PASSWORD]@aws-0-<region>.pooler.supabase.com:6543/postgres`).
+   Ganti `[YOUR-PASSWORD]` termasuk tanda kurung sikunya; karakter khusus pada password di-encode (mis. `@` menjadi `%40`).
+3. Isi `.env.local` (lihat `.env.example`):
    ```
-4. Pasang rules dari `firestore.rules` (Firestore > Rules). Rules menolak semua akses dari browser;
-   app tetap bisa baca/tulis karena memakai Admin SDK di server.
-5. Restart `npm run dev`. Label di navbar menunjukkan penyimpanan aktif (FIRESTORE / JSON LOKAL).
+   DB_DRIVER=supabase
+   DATABASE_URL=postgresql://postgres.<ref>:<password>@aws-0-<region>.pooler.supabase.com:6543/postgres
+   ```
+4. Buat tabel dan isi data awal (user & contoh penilaian):
+   ```bash
+   npm run db:setup            # buat / migrasi tabel; isi data contoh hanya untuk tabel yang masih kosong
+   npm run db:setup -- --force # HAPUS semua data lalu isi ulang data contoh
+   ```
+   Alternatif: tempel isi `supabase/schema.sql` di Supabase > SQL Editor (tanpa data contoh).
+5. Restart `npm run dev`. Label di navbar menunjukkan penyimpanan aktif (SUPABASE / JSON LOKAL).
 
-Struktur collection:
+Row Level Security aktif tanpa policy, jadi akses langsung lewat API Supabase (anon key) ditolak;
+app tetap bisa baca/tulis karena terhubung langsung ke Postgres dari server.
 
-| Collection | Isi |
+Struktur tabel (`supabase/schema.sql`):
+
+| Tabel | Isi |
 |---|---|
-| `employees/{id}` | name, job, department |
-| `contracts/{id}` | name, employee_id, date_start, date_end, state |
-| `appraisals/{id}` | name, contract_id, employee_id, date_submit, state, lines[] (appraisal line), messages[], write_date |
-| `counters/appraisal` | next: nomor urut berikutnya untuk `APR/<tahun>/0001` |
+| `users` | atasan yang boleh login: id |
+| `appraisals` | hr.contract.appraisal: name, contract_name, employee_name, atasan_id (→ users.id), date_submit, diperpanjang_bulan (0 - 12), state, write_date |
+| `appraisal_lines` | hr.contract.appraisal.line: appraisal_id, line_type, sequence, name, name_cn, nilai, bobot, catatan |
+| `appraisal_messages` | log perubahan status: appraisal_id, date, author, body |
 
-Kode penyimpanan ada di `lib/drivers/` (`json.js`, `firestore.js`, logika bersama di `shared.js`).
+`name`, `contract_name`, `employee_name` dan `atasan_id` diisi oleh Odoo / backend dan readonly di web.
+`atasan_id` harus berupa ID yang sudah ada di tabel `users`.
+
+Kode penyimpanan ada di `lib/drivers/` (`json.js`, `supabase.js`, logika bersama di `shared.js`);
+koneksi database di `lib/postgres.js`.

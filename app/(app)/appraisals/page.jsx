@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { requireUser } from "@/lib/auth";
 import { listAppraisals } from "@/lib/db";
 import { STATES, perilakuClass, prestasiClass } from "@/lib/appraisal";
 import { formatDate } from "@/lib/format";
@@ -8,7 +9,8 @@ export const metadata = { title: "Penilaian Karyawan" };
 
 export default async function AppraisalListPage({ searchParams }) {
   const { q = "", state = "" } = await searchParams;
-  const [records, all] = await Promise.all([listAppraisals({ q, state }), listAppraisals({ q })]);
+  const user = await requireUser();
+  const [records, all] = await Promise.all([listAppraisals({ q, state }, user), listAppraisals({ q }, user)]);
 
   const filterHref = (value) => {
     const params = new URLSearchParams();
@@ -22,9 +24,6 @@ export default async function AppraisalListPage({ searchParams }) {
     <div className="space-y-3">
       {/* Control panel */}
       <div className="flex flex-wrap items-center gap-3 rounded-md bg-white px-4 py-3 shadow-sm">
-        <Link href="/appraisals/new" className="btn-primary">
-          Baru
-        </Link>
         <h1 className="text-lg font-semibold text-gray-800">Penilaian Karyawan</h1>
 
         <form className="ml-auto flex w-full max-w-md items-center gap-2 sm:w-auto" action="/appraisals">
@@ -88,8 +87,8 @@ export default async function AppraisalListPage({ searchParams }) {
                     </Link>
                   </td>
                   <td className="px-4 py-2.5">{formatDate(rec.date_submit)}</td>
-                  <td className="px-4 py-2.5">{rec.contract?.name}</td>
-                  <td className="px-4 py-2.5">{rec.employee?.name}</td>
+                  <td className="px-4 py-2.5">{rec.contract_name}</td>
+                  <td className="px-4 py-2.5">{rec.employee_name}</td>
                   <td className="px-4 py-2.5 text-right">
                     <div className="font-medium">{rec.totals.prestasi}</div>
                     <ClassBadge label={pc.label.split(" (")[0]} tone={pc.tone} />
@@ -109,10 +108,11 @@ export default async function AppraisalListPage({ searchParams }) {
 
         {records.length === 0 && (
           <div className="px-4 py-16 text-center">
-            <p className="text-base font-medium text-gray-700">Belum ada penilaian karyawan</p>
+            <p className="text-base font-medium text-gray-700">
+              {q || state ? "Tidak ada penilaian yang cocok" : "Belum ada penilaian karyawan"}
+            </p>
             <p className="mt-1 text-sm text-gray-500">
-              Buat penilaian dari menu <Link href="/contracts" className="text-accent-600 underline">Kontrak</Link>{" "}
-              dengan tombol &quot;Buat Penilaian&quot;, atau klik tombol Baru.
+              Penilaian dibuat dari Odoo. Yang tampil di sini hanya penilaian dengan atasan {user.name}.
             </p>
           </div>
         )}

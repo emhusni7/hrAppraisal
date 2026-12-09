@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import { loginAction } from "@/app/actions";
 
+// Login cukup dengan ID atasan, tanpa password.
 export default function LoginForm() {
   const [state, formAction, pending] = useActionState(loginAction, null);
 
@@ -14,30 +15,19 @@ export default function LoginForm() {
         </div>
       )}
       <div className="space-y-1">
-        <label htmlFor="login" className="label">
-          Username
+        <label htmlFor="user_id" className="label">
+          ID
         </label>
         <input
-          id="login"
-          name="login"
+          id="user_id"
+          name="user_id"
           className="input"
+          inputMode="numeric"
+          pattern="[0-9]*"
           autoComplete="username"
-          defaultValue={state?.login ?? ""}
+          defaultValue={state?.user_id ?? ""}
           required
           autoFocus
-        />
-      </div>
-      <div className="space-y-1">
-        <label htmlFor="password" className="label">
-          Password
-        </label>
-        <input
-          id="password"
-          name="password"
-          type="password"
-          className="input"
-          autoComplete="current-password"
-          required
         />
       </div>
       <button type="submit" className="btn-primary w-full py-2" disabled={pending}>

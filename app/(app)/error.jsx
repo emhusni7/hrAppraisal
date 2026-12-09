@@ -6,8 +6,8 @@ export default function AppError({ error, reset }) {
       <h1 className="text-lg font-semibold text-red-700">Gagal memuat data</h1>
       <p className="mt-2 text-sm text-gray-700">{error?.message || "Terjadi kesalahan pada server."}</p>
       <p className="mt-2 text-sm text-gray-500">
-        Jika memakai Firestore (DB_DRIVER=firestore), periksa kredensial di .env.local dan pastikan database
-        Firestore sudah dibuat. Detail lengkap ada di log server.
+        Jika memakai Supabase (DB_DRIVER=supabase), periksa DATABASE_URL di .env.local dan pastikan tabel
+        sudah dibuat dengan npm run db:setup. Detail lengkap ada di log server.
       </p>
       <button type="button" className="btn-secondary mt-4" onClick={() => reset()}>
         Coba lagi

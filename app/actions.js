@@ -2,25 +2,17 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { createSession, destroySession, requireUser } from "@/lib/auth";
-import {
-  ValidationError,
-  changeState,
-  createAppraisal,
-  createFromContract,
-  deleteAppraisal,
-  updateAppraisal,
-} from "@/lib/db";
-import { defaultLines } from "@/lib/appraisal";
-import { checkCredentials } from "@/lib/users";
+import { createSession, destroySession, findUser, requireUser } from "@/lib/auth";
+import { ValidationError, changeState, updateAppraisal } from "@/lib/db";
 
 // ---------- Auth ----------
 
+// Login cukup dengan ID atasan (harus ada di tabel users), tanpa password.
 export async function loginAction(_prevState, formData) {
-  const login = formData.get("login");
-  const user = checkCredentials(login, formData.get("password"));
+  const id = String(formData.get("user_id") || "").trim();
+  const user = await findUser(id);
   if (!user) {
-    return { error: "Username atau password salah.", login: String(login || "") };
+    return { error: "ID tidak terdaftar.", user_id: id };
   }
   await createSession(user);
   redirect("/appraisals");
@@ -32,6 +24,7 @@ export async function logoutAction() {
 }
 
 // ---------- hr.contract.appraisal ----------
+// Record dibuat oleh Odoo / backend, jadi web hanya bisa menyimpan nilai dan mengubah status.
 
 async function guarded(fn) {
   try {
@@ -42,17 +35,17 @@ async function guarded(fn) {
   }
 }
 
-// Simpan (create / write), lalu opsional jalankan tombol header (submit / done / reset),
+// Simpan (write), lalu opsional jalankan tombol header (submit / done / reset),
 // sama seperti Odoo yang menyimpan record dulu sebelum menjalankan button type="object".
 export async function saveAppraisalAction(payload, transition) {
   const user = await requireUser();
   return guarded(async () => {
     const data = {
-      contract_id: payload.contract_id,
       date_submit: payload.date_submit,
+      diperpanjang_bulan: payload.diperpanjang_bulan,
       lines: payload.lines,
     };
-    const id = payload.id ? await updateAppraisal(payload.id, data, user) : await createAppraisal(data, user);
+    const id = await updateAppraisal(payload.id, data, user);
     if (transition) await changeState(id, transition, user);
     revalidatePath("/appraisals");
     return { id };
@@ -66,24 +59,4 @@ export async function changeStateAction(id, transition) {
     revalidatePath("/appraisals");
     return { id };
   });
-}
-
-export async function deleteAppraisalAction(id) {
-  await requireUser();
-  const result = await guarded(async () => {
-    await deleteAppraisal(id);
-    return null;
-  });
-  if (result?.error) return result;
-  revalidatePath("/appraisals");
-  redirect("/appraisals");
-}
-
-// Tombol "Buat Penilaian" pada daftar kontrak
-export async function createFromContractAction(formData) {
-  const user = await requireUser();
-  const id = await createFromContract(String(formData.get("contract_id") || ""), user, defaultLines());
-  revalidatePath("/appraisals");
-  revalidatePath("/contracts");
-  redirect(`/appraisals/${id}`);
 }
