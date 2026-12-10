@@ -44,9 +44,8 @@ export async function saveAppraisalAction(payload, transition) {
       date_submit: payload.date_submit,
       lines: payload.lines,
     };
-    const id = await updateAppraisal(payload.id, data, user);
-    if (transition) await changeState(id, transition, user);
-    revalidatePath("/appraisals");
+    const id = await updateAppraisal(payload.id, data, user, transition);
+    revalidatePath("/appraisals", "layout");
     return { id };
   });
 }
@@ -55,7 +54,7 @@ export async function changeStateAction(id, transition) {
   const user = await requireUser();
   return guarded(async () => {
     await changeState(id, transition, user);
-    revalidatePath("/appraisals");
+    revalidatePath("/appraisals", "layout");
     return { id };
   });
 }

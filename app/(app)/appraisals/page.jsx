@@ -10,7 +10,9 @@ export const metadata = { title: "Penilaian Karyawan" };
 export default async function AppraisalListPage({ searchParams }) {
   const { q = "", state = "" } = await searchParams;
   const user = await requireUser();
-  const [records, all] = await Promise.all([listAppraisals({ q, state }, user), listAppraisals({ q }, user)]);
+  // Satu query; daftar per status difilter dari hasil yang sama (hitungan tombol filter tetap benar)
+  const all = await listAppraisals({ q }, user);
+  const records = state ? all.filter((r) => r.state === state) : all;
 
   const filterHref = (value) => {
     const params = new URLSearchParams();

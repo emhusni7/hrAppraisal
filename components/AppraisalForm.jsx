@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { changeStateAction, saveAppraisalAction } from "@/app/actions";
 import {
@@ -14,7 +13,6 @@ import {
   totals,
   validateLine,
 } from "@/lib/appraisal";
-import { formatDateTime } from "@/lib/format";
 import { ClassBadge } from "./StatusBadge";
 
 function snapshot(dateSubmit, lines) {
@@ -36,7 +34,6 @@ function isFieldInvalid(line, field) {
 // yang bisa diubah hanya Tanggal Pengajuan dan nilai penilaian.
 // Diperpanjang (bulan) dan Riwayat SP diisi di Odoo (hanya ditampilkan).
 export default function AppraisalForm({ record }) {
-  const router = useRouter();
   const [pending, startTransition] = useTransition();
 
   const readonly = record.state === "done";
@@ -87,7 +84,6 @@ export default function AppraisalForm({ record }) {
         transition,
       );
       if (res?.error) return setError(res.error);
-      router.refresh();
     });
   }
 
@@ -98,7 +94,6 @@ export default function AppraisalForm({ record }) {
       startTransition(async () => {
         const res = await changeStateAction(record.id, transition);
         if (res?.error) return setError(res.error);
-        router.refresh();
       });
       return;
     }
@@ -387,33 +382,6 @@ export default function AppraisalForm({ record }) {
           </div>
         </div>
       </div>
-
-      {/* Chatter sederhana */}
-      {record.messages?.length > 0 && (
-        <div className="rounded-md bg-white p-4 shadow-sm">
-          <h3 className="mb-3 text-sm font-semibold text-gray-700">Riwayat</h3>
-          <ul className="space-y-3">
-            {[...(record.messages || [])].reverse().map((m, i) => (
-              <li key={i} className="flex gap-3">
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-100 text-xs font-bold text-brand-600">
-                  {m.author
-                    .split(" ")
-                    .map((w) => w[0])
-                    .slice(0, 2)
-                    .join("")}
-                </div>
-                <div className="text-sm">
-                  <div>
-                    <span className="font-medium">{m.author}</span>{" "}
-                    <span className="text-xs text-gray-400">{formatDateTime(m.date)}</span>
-                  </div>
-                  <div className="text-gray-600">{m.body}</div>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
     </div>
   );
 }
