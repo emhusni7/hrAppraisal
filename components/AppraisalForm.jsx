@@ -5,24 +5,22 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { changeStateAction, saveAppraisalAction } from "@/app/actions";
 import {
-  DIPERPANJANG_BULAN,
   LIMITS,
   STATES,
   bobotNilai,
+  isWebEditable,
   perilakuClass,
   prestasiClass,
   totals,
-  validateDiperpanjang,
   validateLine,
 } from "@/lib/appraisal";
 import { formatDateTime } from "@/lib/format";
 import { ClassBadge } from "./StatusBadge";
 
-function snapshot(dateSubmit, diperpanjang, lines) {
+function snapshot(dateSubmit, lines) {
   return JSON.stringify({
     dateSubmit,
-    diperpanjang: String(diperpanjang),
-    lines: lines.map((l) => [l.name, l.name_cn, String(l.nilai), String(l.bobot), l.catatan]),
+    lines: lines.map((l) => [String(l.nilai), String(l.bobot), l.catatan]),
   });
 }
 
@@ -35,7 +33,8 @@ function isFieldInvalid(line, field) {
 }
 
 // Record dibuat oleh Odoo / backend. Nomor, kontrak, karyawan dan atasan readonly;
-// yang bisa diubah hanya Tanggal Pengajuan, Diperpanjang (bulan) dan nilai penilaian.
+// yang bisa diubah hanya Tanggal Pengajuan dan nilai penilaian.
+// Diperpanjang (bulan) dan Riwayat SP diisi di Odoo (hanya ditampilkan).
 export default function AppraisalForm({ record }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -43,14 +42,13 @@ export default function AppraisalForm({ record }) {
   const readonly = record.state === "done";
 
   const [dateSubmit, setDateSubmit] = useState(record.date_submit);
-  const [diperpanjang, setDiperpanjang] = useState(String(record.diperpanjang_bulan ?? 0));
   const [lines, setLines] = useState(() => record.lines.map((l) => ({ ...l, catatan: l.catatan ?? "" })));
   const [tab, setTab] = useState("prestasi");
   const [showCn, setShowCn] = useState(true);
   const [error, setError] = useState("");
-  const [initial] = useState(() => snapshot(record.date_submit, record.diperpanjang_bulan ?? 0, record.lines));
+  const [initial] = useState(() => snapshot(record.date_submit, record.lines));
 
-  const dirty = snapshot(dateSubmit, diperpanjang, lines) !== initial;
+  const dirty = snapshot(dateSubmit, lines) !== initial;
   const sums = useMemo(() => totals(lines), [lines]);
   const pClass = prestasiClass(sums.prestasi);
   const bClass = perilakuClass(sums.perilaku);
@@ -69,8 +67,6 @@ export default function AppraisalForm({ record }) {
 
   function validate() {
     if (!dateSubmit) return "Tanggal Pengajuan wajib diisi.";
-    const diperpanjangError = validateDiperpanjang(diperpanjang);
-    if (diperpanjangError) return diperpanjangError;
     for (const line of lines) {
       const msg = validateLine(line);
       if (msg) return msg;
@@ -87,7 +83,7 @@ export default function AppraisalForm({ record }) {
     setError("");
     startTransition(async () => {
       const res = await saveAppraisalAction(
-        { id: record.id, date_submit: dateSubmit, diperpanjang_bulan: diperpanjang, lines },
+        { id: record.id, date_submit: dateSubmit, lines },
         transition,
       );
       if (res?.error) return setError(res.error);
@@ -111,13 +107,13 @@ export default function AppraisalForm({ record }) {
 
   function discard() {
     setDateSubmit(record.date_submit);
-    setDiperpanjang(String(record.diperpanjang_bulan ?? 0));
     setLines(record.lines.map((l) => ({ ...l, catatan: l.catatan ?? "" })));
     setError("");
   }
 
   const indexed = lines.map((line, index) => ({ line, index }));
-  const prestasi = indexed.filter(({ line }) => line.line_type === "prestasi");
+  // Prestasi 1 - 10 + No. 11 Riwayat SP (Riwayat SP hanya ditampilkan, diisi di Odoo)
+  const prestasi = indexed.filter(({ line }) => line.line_type === "prestasi" || line.line_type === "sp");
   const perilaku = indexed.filter(({ line }) => line.line_type === "perilaku");
 
   return (
@@ -205,27 +201,12 @@ export default function AppraisalForm({ record }) {
                   disabled={readonly}
                 />
               </Field>
-              <Field label="Diperpanjang (bulan)" htmlFor="diperpanjang_bulan">
-                <div className="flex items-center gap-2">
-                  <div className="w-24 shrink-0">
-                    <input
-                      id="diperpanjang_bulan"
-                      type="number"
-                      inputMode="numeric"
-                      min={DIPERPANJANG_BULAN[0]}
-                      max={DIPERPANJANG_BULAN[1]}
-                      step={1}
-                      className={`input text-right ${validateDiperpanjang(diperpanjang) ? "input-invalid" : ""}`}
-                      value={diperpanjang}
-                      onChange={(e) => setDiperpanjang(e.target.value)}
-                      onFocus={(e) => e.target.select()}
-                      disabled={readonly}
-                    />
-                  </div>
-                  <span className="whitespace-nowrap text-sm text-gray-500">
-                    bulan ({DIPERPANJANG_BULAN[0]} - {DIPERPANJANG_BULAN[1]})
-                  </span>
-                </div>
+              {/* Diisi di Odoo (backend), di webApp hanya ditampilkan */}
+              <Field label="Diperpanjang (bulan)">
+                <ReadonlyValue>
+                  {record.diperpanjang_bulan ?? 0} bulan{" "}
+                  <span className="text-xs font-normal text-gray-400">(diisi di Odoo)</span>
+                </ReadonlyValue>
               </Field>
               <Field label="Atasan (ID)">
                 <ReadonlyValue>{record.atasan_id}</ReadonlyValue>
@@ -292,45 +273,45 @@ export default function AppraisalForm({ record }) {
                       </tr>
                     </thead>
                     <tbody className="divide-y">
-                      {prestasi.map(({ line, index }) => (
-                        <tr key={line.id ?? `p-${index}`}>
-                          <td className="px-2 py-1 text-gray-500">{line.sequence}</td>
-                          <td className="px-1 py-1">
-                            <input
-                              className="input-cell min-w-64"
-                              value={line.name}
-                              onChange={(e) => updateLine(index, "name", e.target.value)}
-                              disabled={readonly}
-                            />
-                          </td>
-                          {showCn && (
+                      {prestasi.map(({ line, index }) =>
+                        isWebEditable(line) ? (
+                          <tr key={line.id ?? `p-${index}`}>
+                            <td className="px-2 py-1 text-gray-500">{line.sequence}</td>
+                            <td className="min-w-64 px-2 py-1">{line.name}</td>
+                            {showCn && <td className="min-w-40 px-2 py-1 text-gray-600">{line.name_cn}</td>}
                             <td className="px-1 py-1">
-                              <input
-                                className="input-cell min-w-40"
-                                value={line.name_cn}
-                                onChange={(e) => updateLine(index, "name_cn", e.target.value)}
+                              <NumberCell
+                                line={line}
+                                field="nilai"
+                                onChange={(v) => updateLine(index, "nilai", v)}
                                 disabled={readonly}
                               />
                             </td>
-                          )}
-                          <td className="px-1 py-1">
-                            <NumberCell
-                              line={line}
-                              field="nilai"
-                              onChange={(v) => updateLine(index, "nilai", v)}
-                              disabled={readonly}
-                            />
-                          </td>
-                          <td className="px-1 py-1">
-                            <input
-                              className="input-cell min-w-48"
-                              value={line.catatan}
-                              onChange={(e) => updateLine(index, "catatan", e.target.value)}
-                              disabled={readonly}
-                            />
-                          </td>
-                        </tr>
-                      ))}
+                            <td className="px-1 py-1">
+                              <input
+                                className="input-cell min-w-48"
+                                value={line.catatan}
+                                onChange={(e) => updateLine(index, "catatan", e.target.value)}
+                                disabled={readonly}
+                              />
+                            </td>
+                          </tr>
+                        ) : (
+                          // No. 11 Riwayat SP: hanya ditampilkan, nilainya diisi di Odoo
+                          <tr key={line.id ?? `p-${index}`} className="bg-gray-50">
+                            <td className="px-2 py-1 text-gray-500">{line.sequence}</td>
+                            <td className="min-w-64 px-2 py-1">{line.name}</td>
+                            {showCn && <td className="min-w-40 px-2 py-1 text-gray-600">{line.name_cn}</td>}
+                            <td
+                              className={`px-3 py-1 text-right font-medium ${line.nilai < 0 ? "text-red-600" : ""}`}
+                              title="Diisi di Odoo"
+                            >
+                              {line.nilai}
+                            </td>
+                            <td className="px-2 py-1 text-gray-600">{line.catatan}</td>
+                          </tr>
+                        ),
+                      )}
                     </tbody>
                     <tfoot className="border-t-2 font-semibold">
                       <tr>
@@ -345,8 +326,8 @@ export default function AppraisalForm({ record }) {
                 </div>
                 <p className="mt-3 text-sm text-gray-500">
                   Klasifikasi nilai: 85 - 100 Sangat baik (aset bagus / dipertahankan), 61 - 84 Baik (bisa
-                  dilanjutkan / pertimbangan), 1 - 60 Buruk (tidak bisa melanjutkan pekerjaan). Riwayat SP: SP 1 =
-                  -10, SP 2 = -15.
+                  dilanjutkan / pertimbangan), 1 - 60 Buruk (tidak bisa melanjutkan pekerjaan). Riwayat SP (No. 11,
+                  diisi di Odoo): SP 1 = -10, SP 2 = -15.
                 </p>
               </div>
             ) : (
@@ -366,14 +347,7 @@ export default function AppraisalForm({ record }) {
                       {perilaku.map(({ line, index }) => (
                         <tr key={line.id ?? `b-${index}`}>
                           <td className="px-2 py-1 text-gray-500">{line.sequence}</td>
-                          <td className="px-1 py-1">
-                            <input
-                              className="input-cell min-w-64"
-                              value={line.name}
-                              onChange={(e) => updateLine(index, "name", e.target.value)}
-                              disabled={readonly}
-                            />
-                          </td>
+                          <td className="min-w-64 px-2 py-1">{line.name}</td>
                           <td className="px-1 py-1">
                             <NumberCell
                               line={line}
