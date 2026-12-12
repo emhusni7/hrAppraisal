@@ -45,6 +45,9 @@ create table if not exists appraisals (
 alter table appraisals add column if not exists atasan_id integer references users (id);
 alter table appraisals add column if not exists diperpanjang_bulan integer not null default 0
   constraint appraisals_diperpanjang_bulan_check check (diperpanjang_bulan between 0 and 12);
+-- Tanda tangan atasan (gambar PNG sebagai data URL, '' = belum tanda tangan) dan waktunya
+alter table appraisals add column if not exists ttd_atasan text not null default '';
+alter table appraisals add column if not exists ttd_atasan_date timestamptz;
 
 -- hr.contract.appraisal.line (one2many, ikut terhapus bersama penilaiannya)
 create table if not exists appraisal_lines (

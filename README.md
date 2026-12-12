@@ -66,6 +66,8 @@ supabase/schema.sql       Skema tabel Supabase
 Penyimpanan dipilih lewat `DB_DRIVER` di `.env.local`:
 
 - `supabase`: database PostgreSQL di Supabase, diakses hanya dari server Next.js (`DATABASE_URL`).
+- `postgres`: PostgreSQL langsung (server sendiri / jaringan kantor), lewat URL di `DATABASE_URL`.
+  Tabel dan kodenya sama dengan Supabase (lihat "Setup PostgreSQL langsung" di bawah).
 - `json` (default): file `data/db.json`, dibuat otomatis dari `lib/seed.js`. Hapus file itu untuk reset.
 
 ### Setup Supabase
@@ -87,6 +89,26 @@ Penyimpanan dipilih lewat `DB_DRIVER` di `.env.local`:
    ```
    Alternatif: tempel isi `supabase/schema.sql` di Supabase > SQL Editor (tanpa data contoh).
 5. Restart `npm run dev`. Label di navbar menunjukkan penyimpanan aktif (SUPABASE / JSON LOKAL).
+
+### Setup PostgreSQL langsung
+
+1. Buat database kosong di server PostgreSQL, mis. `createdb nama_db` (user-nya perlu hak membuat tabel).
+2. Isi `.env.local`:
+   ```
+   DB_DRIVER=postgres
+   DATABASE_URL=postgresql://user:password@192.168.1.10:5432/nama_db
+   ```
+   SSL otomatis: dipakai bila server mendukung, bila tidak tetap terhubung tanpa SSL.
+   Tambahkan `?sslmode=require` untuk mewajibkan SSL atau `?sslmode=disable` untuk mematikannya.
+3. Jalankan `npm run db:setup` (sama seperti Supabase), lalu restart `npm run dev`.
+4. Di Odoo, koneksi sinkronisasi harus menunjuk ke database yang sama.
+
+Tabel memakai Row Level Security tanpa policy. Di PostgreSQL biasa, hanya pemilik tabel (user yang
+menjalankan `db:setup`) dan superuser yang bisa membaca/menulis; user lain hanya melihat tabel kosong.
+Jadi pakai user yang sama untuk webApp, `db:setup` dan sinkronisasi Odoo.
+
+Server Next.js harus bisa menjangkau host database. Bila app di-deploy di Netlify, database di jaringan
+kantor (mis. `192.168.x.x`) tidak bisa dijangkau; pakai Supabase atau buka akses database ke internet.
 
 Row Level Security aktif tanpa policy, jadi akses langsung lewat API Supabase (anon key) ditolak;
 app tetap bisa baca/tulis karena terhubung langsung ke Postgres dari server.

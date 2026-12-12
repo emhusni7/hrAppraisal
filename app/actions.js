@@ -42,6 +42,8 @@ export async function saveAppraisalAction(payload, transition) {
   return guarded(async () => {
     const data = {
       date_submit: payload.date_submit,
+      diperpanjang_bulan: payload.diperpanjang_bulan,
+      ttd_atasan: payload.ttd_atasan,
       lines: payload.lines,
     };
     const id = await updateAppraisal(payload.id, data, user, transition);

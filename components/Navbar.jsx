@@ -12,7 +12,7 @@ export default function Navbar({ user }) {
           className="hidden rounded bg-white/15 px-2 py-0.5 text-[11px] uppercase tracking-wide text-white/80 md:inline"
           title="Penyimpanan data aktif (DB_DRIVER)"
         >
-          {DB_DRIVER === "supabase" ? "Supabase" : "JSON lokal"}
+          {{ supabase: "Supabase", postgres: "PostgreSQL" }[DB_DRIVER] || "JSON lokal"}
         </span>
         <div className="ml-auto flex items-center gap-3">
           <div className="hidden text-right leading-tight sm:block">

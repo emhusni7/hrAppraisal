@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { changeStateAction, saveAppraisalAction } from "@/app/actions";
 import {
+  DIPERPANJANG_BULAN,
   LIMITS,
   STATES,
   bobotNilai,
@@ -11,13 +12,25 @@ import {
   perilakuClass,
   prestasiClass,
   totals,
+  validateDiperpanjang,
   validateLine,
 } from "@/lib/appraisal";
+import { formatDateTime } from "@/lib/format";
+import SignaturePad from "./SignaturePad";
 import { ClassBadge } from "./StatusBadge";
 
-function snapshot(dateSubmit, lines) {
+// Halaman (tab) form, urut untuk tombol Prev / Next
+const TABS = [
+  ["prestasi", "Penilaian Prestasi Kerja"],
+  ["perilaku", "Evaluasi Perilaku"],
+  ["ttd", "Tanda Tangan"],
+];
+
+function snapshot(dateSubmit, bulan, ttd, lines) {
   return JSON.stringify({
     dateSubmit,
+    bulan: String(bulan),
+    ttd: ttd ?? "",
     lines: lines.map((l) => [String(l.nilai), String(l.bobot), l.catatan]),
   });
 }
@@ -31,21 +44,28 @@ function isFieldInvalid(line, field) {
 }
 
 // Record dibuat oleh Odoo / backend. Nomor, kontrak, karyawan dan atasan readonly;
-// yang bisa diubah hanya Tanggal Pengajuan dan nilai penilaian.
-// Diperpanjang (bulan) dan Riwayat SP diisi di Odoo (hanya ditampilkan).
+// yang bisa diubah hanya Tanggal Pengajuan, Diperpanjang (bulan), tanda tangan atasan dan nilai penilaian.
+// Riwayat SP diisi di Odoo (hanya ditampilkan).
 export default function AppraisalForm({ record }) {
   const [pending, startTransition] = useTransition();
 
   const readonly = record.state === "done";
 
   const [dateSubmit, setDateSubmit] = useState(record.date_submit);
+  const [bulan, setBulan] = useState(String(record.diperpanjang_bulan ?? 0));
+  const [ttd, setTtd] = useState(record.ttd_atasan ?? "");
   const [lines, setLines] = useState(() => record.lines.map((l) => ({ ...l, catatan: l.catatan ?? "" })));
   const [tab, setTab] = useState("prestasi");
   const [showCn, setShowCn] = useState(true);
   const [error, setError] = useState("");
-  const [initial] = useState(() => snapshot(record.date_submit, record.lines));
+  const [initial] = useState(() =>
+    snapshot(record.date_submit, record.diperpanjang_bulan ?? 0, record.ttd_atasan, record.lines),
+  );
 
-  const dirty = snapshot(dateSubmit, lines) !== initial;
+  const dirty = snapshot(dateSubmit, bulan, ttd, lines) !== initial;
+  const tabIndex = TABS.findIndex(([key]) => key === tab);
+  const prevTab = TABS[tabIndex - 1];
+  const nextTab = TABS[tabIndex + 1];
   const sums = useMemo(() => totals(lines), [lines]);
   const pClass = prestasiClass(sums.prestasi);
   const bClass = perilakuClass(sums.perilaku);
@@ -64,6 +84,8 @@ export default function AppraisalForm({ record }) {
 
   function validate() {
     if (!dateSubmit) return "Tanggal Pengajuan wajib diisi.";
+    const bulanError = validateDiperpanjang(bulan);
+    if (bulanError) return bulanError;
     for (const line of lines) {
       const msg = validateLine(line);
       if (msg) return msg;
@@ -80,7 +102,7 @@ export default function AppraisalForm({ record }) {
     setError("");
     startTransition(async () => {
       const res = await saveAppraisalAction(
-        { id: record.id, date_submit: dateSubmit, lines },
+        { id: record.id, date_submit: dateSubmit, diperpanjang_bulan: bulan, ttd_atasan: ttd, lines },
         transition,
       );
       if (res?.error) return setError(res.error);
@@ -102,6 +124,8 @@ export default function AppraisalForm({ record }) {
 
   function discard() {
     setDateSubmit(record.date_submit);
+    setBulan(String(record.diperpanjang_bulan ?? 0));
+    setTtd(record.ttd_atasan ?? "");
     setLines(record.lines.map((l) => ({ ...l, catatan: l.catatan ?? "" })));
     setError("");
   }
@@ -196,12 +220,22 @@ export default function AppraisalForm({ record }) {
                   disabled={readonly}
                 />
               </Field>
-              {/* Diisi di Odoo (backend), di webApp hanya ditampilkan */}
-              <Field label="Diperpanjang (bulan)">
-                <ReadonlyValue>
-                  {record.diperpanjang_bulan ?? 0} bulan{" "}
-                  <span className="text-xs font-normal text-gray-400">(diisi di Odoo)</span>
-                </ReadonlyValue>
+              {/* Diisi atasan (0 - 12), ditarik Odoo saat sinkronisasi */}
+              <Field label="Diperpanjang (bulan)" htmlFor="diperpanjang_bulan" required>
+                <div className="flex items-center gap-2">
+                  <input
+                    id="diperpanjang_bulan"
+                    type="number"
+                    min={DIPERPANJANG_BULAN[0]}
+                    max={DIPERPANJANG_BULAN[1]}
+                    step={1}
+                    className={`input w-24 ${validateDiperpanjang(bulan) ? "input-invalid" : ""}`}
+                    value={bulan}
+                    onChange={(e) => setBulan(e.target.value)}
+                    disabled={readonly}
+                  />
+                  <span className="text-sm text-gray-500">bulan</span>
+                </div>
               </Field>
               <Field label="Atasan (ID)">
                 <ReadonlyValue>{record.atasan_id}</ReadonlyValue>
@@ -229,10 +263,7 @@ export default function AppraisalForm({ record }) {
           {/* Notebook */}
           <div className="mt-6">
             <div className="flex gap-1 border-b">
-              {[
-                ["prestasi", "Penilaian Prestasi Kerja"],
-                ["perilaku", "Evaluasi Perilaku"],
-              ].map(([key, label]) => (
+              {TABS.map(([key, label]) => (
                 <button
                   key={key}
                   type="button"
@@ -325,7 +356,7 @@ export default function AppraisalForm({ record }) {
                   diisi di Odoo): SP 1 = -10, SP 2 = -15.
                 </p>
               </div>
-            ) : (
+            ) : tab === "perilaku" ? (
               <div className="pt-3">
                 <div className="overflow-x-auto">
                   <table className="min-w-full text-sm">
@@ -378,7 +409,46 @@ export default function AppraisalForm({ record }) {
                   Bagus. Total 40 - 200 = Putus kontrak, 201 - 300 = Dipertimbangkan, 301 - 380 = Diperpanjang.
                 </p>
               </div>
+            ) : (
+              <div className="pt-3">
+                <div className="max-w-xl">
+                  <div className="mb-2 text-sm font-medium text-gray-700">Tanda Tangan Atasan</div>
+                  <SignaturePad value={ttd} onChange={setTtd} disabled={readonly} />
+                  <p className="mt-2 text-sm text-gray-500">
+                    {!ttd
+                      ? readonly
+                        ? "Belum ada tanda tangan."
+                        : "Gambar tanda tangan di kotak (mouse / jari), lalu klik Simpan."
+                      : ttd === record.ttd_atasan && record.ttd_atasan_date
+                        ? `Ditandatangani ${formatDateTime(record.ttd_atasan_date)} oleh Atasan (ID) ${record.atasan_id}.`
+                        : "Tanda tangan belum disimpan."}
+                  </p>
+                </div>
+              </div>
             )}
+
+            {/* Prev / Next antar halaman */}
+            <div className="mt-6 flex items-center justify-between border-t pt-3">
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={() => setTab(prevTab[0])}
+                disabled={!prevTab}
+              >
+                &lsaquo; Prev{prevTab ? `: ${prevTab[1]}` : ""}
+              </button>
+              <span className="text-xs text-gray-400">
+                {tabIndex + 1} / {TABS.length}
+              </span>
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={() => setTab(nextTab[0])}
+                disabled={!nextTab}
+              >
+                Next{nextTab ? `: ${nextTab[1]}` : ""} &rsaquo;
+              </button>
+            </div>
           </div>
         </div>
       </div>
