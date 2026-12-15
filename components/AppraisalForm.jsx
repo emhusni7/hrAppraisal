@@ -369,7 +369,7 @@ export default function AppraisalForm({ record, pager }) {
                       <tr>
                         <th className="w-12 px-2 py-2">No.</th>
                         <th className="px-2 py-2">Faktor Penilaian</th>
-                        <th className="w-32 px-2 py-2 text-right">Bobot (1 - 3)</th>
+                        <th className="w-32 px-2 py-2 text-right">Bobot</th>
                         <th className="w-32 px-2 py-2 text-right">Nilai (0 - 30)</th>
                         <th className="w-32 px-2 py-2 text-right">Bobot x Nilai</th>
                       </tr>
@@ -379,13 +379,9 @@ export default function AppraisalForm({ record, pager }) {
                         <tr key={line.id ?? `b-${index}`}>
                           <td className="px-2 py-1 text-gray-500">{line.sequence}</td>
                           <td className="min-w-64 px-2 py-1">{line.name}</td>
-                          <td className="px-1 py-1">
-                            <NumberCell
-                              line={line}
-                              field="bobot"
-                              onChange={(v) => updateLine(index, "bobot", v)}
-                              disabled={readonly}
-                            />
+                          {/* Bobot tetap (3, 3, 3, 2), diatur di Odoo: hanya ditampilkan */}
+                          <td className="px-3 py-1 text-right text-gray-600" title="Bobot tetap, diatur di Odoo">
+                            {line.bobot}
                           </td>
                           <td className="px-1 py-1">
                             <NumberCell

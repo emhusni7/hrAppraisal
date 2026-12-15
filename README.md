@@ -36,7 +36,7 @@ Web tidak bisa membuat maupun menghapus penilaian.
   - Tombol Submit (New → Submitted), Done (Submitted → Done), Kembalikan ke Submit (Done → Submitted)
     dan statusbar New → Submitted → Done.
   - Tab **Penilaian Prestasi Kerja**: 10 aspek, skor 0 - 10, Keterangan (CN), Catatan, total & klasifikasi.
-  - Tab **Evaluasi Perilaku**: 4 faktor, Bobot 0 - 3 x Nilai 0 - 30, total & klasifikasi.
+  - Tab **Evaluasi Perilaku**: 4 faktor, Bobot tetap 3, 3, 3, 2 (readonly, diatur di Odoo) x Nilai 0 - 30, total & klasifikasi.
   - Status Done: form readonly.
   - Riwayat perubahan status (pengganti chatter).
   - Penilaian milik atasan lain tidak bisa dibuka (404).
