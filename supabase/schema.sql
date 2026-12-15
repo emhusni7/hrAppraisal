@@ -42,9 +42,26 @@ create table if not exists appraisals (
   state text not null default 'new' check (state in ('new', 'submitted', 'done')),
   write_date timestamptz not null default now()
 );
-alter table appraisals add column if not exists atasan_id integer references users (id);
-alter table appraisals add column if not exists diperpanjang_bulan integer not null default 0
-  constraint appraisals_diperpanjang_bulan_check check (diperpanjang_bulan between 0 and 12);
+-- Constraint tidak ditulis di "add column if not exists": sebagian versi PostgreSQL tetap mencoba membuat
+-- constraint itu walau kolomnya sudah ada (error "constraint ... already exists", atau foreign key ganda),
+-- jadi ditambahkan terpisah dan hanya bila belum ada.
+alter table appraisals add column if not exists atasan_id integer;
+alter table appraisals add column if not exists diperpanjang_bulan integer not null default 0;
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'appraisals'::regclass and contype = 'f'
+      and conkey = array[(select attnum from pg_attribute
+                          where attrelid = 'appraisals'::regclass and attname = 'atasan_id')]
+  ) then
+    alter table appraisals add constraint appraisals_atasan_id_fkey foreign key (atasan_id) references users (id);
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'appraisals_diperpanjang_bulan_check') then
+    alter table appraisals add constraint appraisals_diperpanjang_bulan_check
+      check (diperpanjang_bulan between 0 and 12);
+  end if;
+end $$;
 -- Tanda tangan atasan (gambar PNG sebagai data URL, '' = belum tanda tangan) dan waktunya
 alter table appraisals add column if not exists ttd_atasan text not null default '';
 alter table appraisals add column if not exists ttd_atasan_date timestamptz;

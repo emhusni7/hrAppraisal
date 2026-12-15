@@ -19,7 +19,7 @@ import { formatDateTime } from "@/lib/format";
 import SignaturePad from "./SignaturePad";
 import { ClassBadge } from "./StatusBadge";
 
-// Halaman (tab) form, urut untuk tombol Prev / Next
+// Halaman (tab) form
 const TABS = [
   ["prestasi", "Penilaian Prestasi Kerja"],
   ["perilaku", "Evaluasi Perilaku"],
@@ -46,7 +46,7 @@ function isFieldInvalid(line, field) {
 // Record dibuat oleh Odoo / backend. Nomor, kontrak, karyawan dan atasan readonly;
 // yang bisa diubah hanya Tanggal Pengajuan, Diperpanjang (bulan), tanda tangan atasan dan nilai penilaian.
 // Riwayat SP diisi di Odoo (hanya ditampilkan).
-export default function AppraisalForm({ record }) {
+export default function AppraisalForm({ record, pager }) {
   const [pending, startTransition] = useTransition();
 
   const readonly = record.state === "done";
@@ -63,9 +63,13 @@ export default function AppraisalForm({ record }) {
   );
 
   const dirty = snapshot(dateSubmit, bulan, ttd, lines) !== initial;
-  const tabIndex = TABS.findIndex(([key]) => key === tab);
-  const prevTab = TABS[tabIndex - 1];
-  const nextTab = TABS[tabIndex + 1];
+
+  // Pindah record (Prev / Next / kembali ke daftar) dengan perubahan yang belum disimpan: minta konfirmasi
+  function confirmLeave(e) {
+    if (dirty && !readonly && !window.confirm("Perubahan belum disimpan dan akan hilang. Tetap pindah?")) {
+      e.preventDefault();
+    }
+  }
   const sums = useMemo(() => totals(lines), [lines]);
   const pClass = prestasiClass(sums.prestasi);
   const bClass = perilakuClass(sums.perilaku);
@@ -140,14 +144,15 @@ export default function AppraisalForm({ record }) {
       {/* Control panel */}
       <div className="flex flex-wrap items-center gap-3 rounded-md bg-white px-4 py-3 shadow-sm">
         <nav className="text-lg">
-          <Link href="/appraisals" className="text-accent-600 hover:underline">
+          <Link href={pager?.listHref || "/appraisals"} onClick={confirmLeave} className="text-accent-600 hover:underline">
             Penilaian Karyawan
           </Link>
           <span className="mx-2 text-gray-400">/</span>
           <span className="font-semibold text-gray-800">{record.name}</span>
         </nav>
         {dirty && !readonly && <span className="text-xs italic text-amber-600">Belum disimpan</span>}
-        <div className="ml-auto flex gap-2">
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          {pager && pager.index >= 0 && <RecordPager pager={pager} onNavigate={confirmLeave} />}
           {!readonly && (
             <button
               type="button"
@@ -427,31 +432,40 @@ export default function AppraisalForm({ record }) {
               </div>
             )}
 
-            {/* Prev / Next antar halaman */}
-            <div className="mt-6 flex items-center justify-between border-t pt-3">
-              <button
-                type="button"
-                className="btn-secondary"
-                onClick={() => setTab(prevTab[0])}
-                disabled={!prevTab}
-              >
-                &lsaquo; Prev{prevTab ? `: ${prevTab[1]}` : ""}
-              </button>
-              <span className="text-xs text-gray-400">
-                {tabIndex + 1} / {TABS.length}
-              </span>
-              <button
-                type="button"
-                className="btn-secondary"
-                onClick={() => setTab(nextTab[0])}
-                disabled={!nextTab}
-              >
-                Next{nextTab ? `: ${nextTab[1]}` : ""} &rsaquo;
-              </button>
-            </div>
           </div>
         </div>
       </div>
+    </div>
+  );
+}
+
+// Pager seperti Odoo: "2 / 5" + Prev / Next ke record sebelum / sesudahnya dalam daftar
+function RecordPager({ pager, onNavigate }) {
+  const { index, total, prevHref, nextHref } = pager;
+  const disabledCls = "btn-secondary pointer-events-none opacity-50";
+  return (
+    <div className="mr-2 flex items-center gap-2">
+      <span className="text-sm text-gray-600">
+        {index + 1} / {total}
+      </span>
+      {prevHref ? (
+        <Link href={prevHref} onClick={onNavigate} className="btn-secondary" title="Record sebelumnya">
+          &lsaquo; Prev
+        </Link>
+      ) : (
+        <span className={disabledCls} aria-disabled="true">
+          &lsaquo; Prev
+        </span>
+      )}
+      {nextHref ? (
+        <Link href={nextHref} onClick={onNavigate} className="btn-secondary" title="Record berikutnya">
+          Next &rsaquo;
+        </Link>
+      ) : (
+        <span className={disabledCls} aria-disabled="true">
+          Next &rsaquo;
+        </span>
+      )}
     </div>
   );
 }

@@ -14,6 +14,9 @@ export default async function AppraisalListPage({ searchParams }) {
   const all = await listAppraisals({ q }, user);
   const records = state ? all.filter((r) => r.state === state) : all;
 
+  // Filter ikut dibawa ke form, agar Prev / Next di form mengikuti urutan daftar ini
+  const recordQs = new URLSearchParams({ ...(q && { q }), ...(state && { state }) }).toString();
+
   const filterHref = (value) => {
     const params = new URLSearchParams();
     if (q) params.set("q", q);
@@ -84,7 +87,10 @@ export default async function AppraisalListPage({ searchParams }) {
               return (
                 <tr key={rec.id} className="relative hover:bg-brand-50">
                   <td className="px-4 py-2.5 font-medium">
-                    <Link href={`/appraisals/${rec.id}`} className="after:absolute after:inset-0">
+                    <Link
+                      href={`/appraisals/${rec.id}${recordQs ? `?${recordQs}` : ""}`}
+                      className="after:absolute after:inset-0"
+                    >
                       {rec.name}
                     </Link>
                   </td>
