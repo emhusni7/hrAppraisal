@@ -5,7 +5,6 @@ import { useEffect, useMemo, useState, useTransition } from "react";
 import { changeStateAction, saveAppraisalAction } from "@/app/actions";
 import {
   DIPERPANJANG_BULAN,
-  LIMITS,
   STATES,
   bobotNilai,
   isWebEditable,
@@ -16,6 +15,7 @@ import {
   validateLine,
 } from "@/lib/appraisal";
 import { formatDateTime } from "@/lib/format";
+import { PerilakuPicker, PrestasiPicker } from "./ScoreInputs";
 import SignaturePad from "./SignaturePad";
 import { ClassBadge } from "./StatusBadge";
 
@@ -33,14 +33,6 @@ function snapshot(dateSubmit, bulan, ttd, lines) {
     ttd: ttd ?? "",
     lines: lines.map((l) => [String(l.nilai), String(l.bobot), l.catatan]),
   });
-}
-
-function isFieldInvalid(line, field) {
-  const range = LIMITS[line.line_type]?.[field];
-  const raw = line[field];
-  if (!range || raw === "" || raw === null || raw === undefined) return false;
-  const n = Number(raw);
-  return !Number.isInteger(n) || n < range[0] || n > range[1];
 }
 
 // Record dibuat oleh Odoo / backend. Nomor, kontrak, karyawan dan atasan readonly;
@@ -299,7 +291,7 @@ export default function AppraisalForm({ record, pager }) {
                         <th className="w-12 px-2 py-2">No.</th>
                         <th className="px-2 py-2">Aspek Penilaian</th>
                         {showCn && <th className="px-2 py-2">Keterangan (CN)</th>}
-                        <th className="w-32 px-2 py-2 text-right">Skor (1 - 10)</th>
+                        <th className="px-2 py-2">Skor (1 - 10)</th>
                         <th className="px-2 py-2">Catatan</th>
                       </tr>
                     </thead>
@@ -311,9 +303,8 @@ export default function AppraisalForm({ record, pager }) {
                             <td className="min-w-64 px-2 py-1">{line.name}</td>
                             {showCn && <td className="min-w-40 px-2 py-1 text-gray-600">{line.name_cn}</td>}
                             <td className="px-1 py-1">
-                              <NumberCell
-                                line={line}
-                                field="nilai"
+                              <PrestasiPicker
+                                value={line.nilai}
                                 onChange={(v) => updateLine(index, "nilai", v)}
                                 disabled={readonly}
                               />
@@ -334,7 +325,7 @@ export default function AppraisalForm({ record, pager }) {
                             <td className="min-w-64 px-2 py-1">{line.name}</td>
                             {showCn && <td className="min-w-40 px-2 py-1 text-gray-600">{line.name_cn}</td>}
                             <td
-                              className={`px-3 py-1 text-right font-medium ${line.nilai < 0 ? "text-red-600" : ""}`}
+                              className={`px-3 py-1 font-medium ${line.nilai < 0 ? "text-red-600" : ""}`}
                               title="Diisi di Odoo"
                             >
                               {line.nilai}
@@ -349,7 +340,7 @@ export default function AppraisalForm({ record, pager }) {
                         <td className="px-2 py-2" colSpan={showCn ? 3 : 2}>
                           Total Nilai
                         </td>
-                        <td className="px-3 py-2 text-right">{sums.prestasi}</td>
+                        <td className="px-3 py-2">{sums.prestasi}</td>
                         <td />
                       </tr>
                     </tfoot>
@@ -370,7 +361,7 @@ export default function AppraisalForm({ record, pager }) {
                         <th className="w-12 px-2 py-2">No.</th>
                         <th className="px-2 py-2">Faktor Penilaian</th>
                         <th className="w-32 px-2 py-2 text-right">Bobot</th>
-                        <th className="w-32 px-2 py-2 text-right">Nilai (0 - 30)</th>
+                        <th className="px-2 py-2">Nilai (0 - 30)</th>
                         <th className="w-32 px-2 py-2 text-right">Bobot x Nilai</th>
                       </tr>
                     </thead>
@@ -384,9 +375,8 @@ export default function AppraisalForm({ record, pager }) {
                             {line.bobot}
                           </td>
                           <td className="px-1 py-1">
-                            <NumberCell
-                              line={line}
-                              field="nilai"
+                            <PerilakuPicker
+                              value={line.nilai}
                               onChange={(v) => updateLine(index, "nilai", v)}
                               disabled={readonly}
                             />
@@ -483,26 +473,6 @@ function ReadonlyValue({ children }) {
     <div className="px-2 py-1.5 text-sm font-medium text-gray-900">
       {children === null || children === undefined || children === "" ? <span className="text-gray-400">-</span> : children}
     </div>
-  );
-}
-
-function NumberCell({ line, field, onChange, disabled }) {
-  const [min, max] = LIMITS[line.line_type][field];
-  const invalid = isFieldInvalid(line, field);
-  return (
-    <input
-      type="number"
-      inputMode="numeric"
-      min={min}
-      max={max}
-      step={1}
-      className={`input-cell text-right ${invalid ? "input-invalid" : ""}`}
-      value={line[field]}
-      onChange={(e) => onChange(e.target.value)}
-      onFocus={(e) => e.target.select()}
-      disabled={disabled}
-      title={invalid ? `Harus antara ${min} - ${max}` : undefined}
-    />
   );
 }
 
