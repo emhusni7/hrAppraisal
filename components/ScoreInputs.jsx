@@ -5,9 +5,11 @@ import { useRef } from "react";
 // Input nilai tanpa mengetik: bilah nilai (score bar).
 // Klik sekali pada kotak = nilai itu; tekan lalu geser = nilai mengikuti posisi jari / mouse.
 // Klik lagi pada nilai yang sama (tanpa geser) = kosongkan (0, belum dinilai).
-// Keyboard: panah kiri / kanan (±1), Home / End, Delete = kosongkan.
+// Keyboard: panah kiri / kanan (± step), Home / End, Delete = kosongkan.
+// step: jarak antar nilai (mis. 2 = 2, 4, 6, 8, 10).
 
-function ScoreBar({ value, max, onChange, disabled, colorFor, label, showNumbers }) {
+function ScoreBar({ value, max, step = 1, onChange, disabled, colorFor, label, showNumbers }) {
+  const count = Math.floor(max / step);
   const barRef = useRef(null);
   const drag = useRef(null);
   const current = Math.max(0, Math.min(max, Number(value) || 0));
@@ -15,7 +17,7 @@ function ScoreBar({ value, max, onChange, disabled, colorFor, label, showNumbers
   function valueAt(clientX) {
     const rect = barRef.current.getBoundingClientRect();
     const ratio = (clientX - rect.left) / rect.width;
-    return Math.min(max, Math.max(1, Math.floor(ratio * max) + 1));
+    return Math.min(count, Math.max(1, Math.floor(ratio * count) + 1)) * step;
   }
 
   function onPointerDown(e) {
@@ -45,11 +47,12 @@ function ScoreBar({ value, max, onChange, disabled, colorFor, label, showNumbers
   function onKeyDown(e) {
     if (disabled) return;
     const keys = {
-      ArrowRight: current + 1,
-      ArrowUp: current + 1,
-      ArrowLeft: current - 1,
-      ArrowDown: current - 1,
-      Home: 1,
+      // nilai lama yang bukan kelipatan step dibulatkan ke kelipatan terdekat
+      ArrowRight: (Math.floor(current / step) + 1) * step,
+      ArrowUp: (Math.floor(current / step) + 1) * step,
+      ArrowLeft: (Math.ceil(current / step) - 1) * step,
+      ArrowDown: (Math.ceil(current / step) - 1) * step,
+      Home: step,
       End: max,
       Delete: 0,
       Backspace: 0,
@@ -80,8 +83,8 @@ function ScoreBar({ value, max, onChange, disabled, colorFor, label, showNumbers
         disabled ? "cursor-not-allowed opacity-70" : "cursor-pointer"
       }`}
     >
-      {Array.from({ length: max }, (_, i) => {
-        const n = i + 1;
+      {Array.from({ length: count }, (_, i) => {
+        const n = (i + 1) * step;
         return (
           <div
             key={n}
@@ -102,19 +105,20 @@ const RED = "bg-red-500 text-white";
 const AMBER = "bg-amber-500 text-white";
 const GREEN = "bg-emerald-600 text-white";
 
-// Prestasi 1 - 10: 1 - 4 merah, 5 - 7 kuning, 8 - 10 hijau
+// Prestasi kelipatan 2 (2, 4, 6, 8, 10): 2 - 4 merah, 6 kuning, 8 - 10 hijau
 const prestasiColor = (n) => (n <= 4 ? RED : n <= 7 ? AMBER : GREEN);
 
 export function PrestasiPicker({ value, onChange, disabled }) {
   return (
-    <div className="w-72">
+    <div className="w-60">
       <ScoreBar
         value={value}
         max={10}
+        step={2}
         onChange={onChange}
         disabled={disabled}
         colorFor={prestasiColor}
-        label="Skor 1 - 10"
+        label="Skor 2 - 10 (kelipatan 2)"
         showNumbers
       />
     </div>
@@ -139,13 +143,23 @@ export function PerilakuPicker({ value, onChange, disabled }) {
   const current = Number(value) || 0;
   const level = perilakuLevel(current);
   return (
-    <div className="flex w-96 items-center gap-3">
+    <div className="flex w-80 items-center gap-3">
       <div className="flex-1">
-        <ScoreBar value={current} max={30} onChange={onChange} disabled={disabled} colorFor={perilakuColor} label="Nilai 0 - 30" />
-        <div className="mt-0.5 grid grid-cols-3 text-center text-[11px] text-gray-500">
-          <span>Kurang (1-10)</span>
-          <span>Cukup (11-20)</span>
-          <span>Bagus (21-30)</span>
+        {/* Kelipatan 6: 6 = Kurang; 12, 18 = Cukup; 24, 30 = Bagus */}
+        <ScoreBar
+          value={current}
+          max={30}
+          step={6}
+          onChange={onChange}
+          disabled={disabled}
+          colorFor={perilakuColor}
+          label="Nilai 6 - 30 (kelipatan 6)"
+          showNumbers
+        />
+        <div className="mt-0.5 grid grid-cols-5 text-center text-[11px] text-gray-500">
+          <span>Kurang</span>
+          <span className="col-span-2">Cukup</span>
+          <span className="col-span-2">Bagus</span>
         </div>
       </div>
       <div className="w-14 text-right">

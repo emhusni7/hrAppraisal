@@ -291,7 +291,7 @@ export default function AppraisalForm({ record, pager }) {
                         <th className="w-12 px-2 py-2">No.</th>
                         <th className="px-2 py-2">Aspek Penilaian</th>
                         {showCn && <th className="px-2 py-2">Keterangan (CN)</th>}
-                        <th className="px-2 py-2">Skor (1 - 10)</th>
+                        <th className="px-2 py-2">Skor (2 - 10)</th>
                         <th className="px-2 py-2">Catatan</th>
                       </tr>
                     </thead>
@@ -361,7 +361,7 @@ export default function AppraisalForm({ record, pager }) {
                         <th className="w-12 px-2 py-2">No.</th>
                         <th className="px-2 py-2">Faktor Penilaian</th>
                         <th className="w-32 px-2 py-2 text-right">Bobot</th>
-                        <th className="px-2 py-2">Nilai (0 - 30)</th>
+                        <th className="px-2 py-2">Nilai (6 - 30)</th>
                         <th className="w-32 px-2 py-2 text-right">Bobot x Nilai</th>
                       </tr>
                     </thead>
